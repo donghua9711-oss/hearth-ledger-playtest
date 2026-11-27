@@ -1,8 +1,8 @@
-// Hearth & Ledger — views.js
+// Ledger & Larder — views.js
 // Rendering only, built with DOM calls and textContent (never innerHTML).
 
-import { HOUSEHOLD, CATEGORIES, BILLS, GOALS, BLS_TABLE, BLS_TOTAL, USDA_PLANS, SOURCES } from "./data.js";
-import { money, monthTotals, spentPct, paceState, billsSummary, goalProgress, splitCheck, groceryBenchmark } from "./logic.js";
+import { HOUSEHOLD, CATEGORIES, BILLS, GOALS, BLS_TABLE, BLS_TOTAL, USDA_PLANS, SOURCES, TRANSACTIONS } from "./data.js";
+import { money, monthTotals, spentPct, paceState, billsSummary, goalProgress, splitCheck, groceryBenchmark, txSums, donutSlices } from "./logic.js";
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -20,6 +20,62 @@ function bar(pct, tone) {
 }
 
 const PACE_TEXT = { over: "Over plan", fast: "Spending fast", ok: "On pace" };
+
+const DONUT_COLORS = ["#17604a", "#7fb069", "#e9b558", "#b3402a", "#4a7fa5", "#9c6644", "#d98a2b", "#c25e7a", "#6a994e", "#2f8f83", "#a8a29a"];
+
+function polar(cx, cy, r, deg) {
+  const rad = (deg * Math.PI) / 180;
+  return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+}
+
+function arcPath(cx, cy, rO, rI, from, to) {
+  const [x1, y1] = polar(cx, cy, rO, from);
+  const [x2, y2] = polar(cx, cy, rO, to);
+  const [x3, y3] = polar(cx, cy, rI, to);
+  const [x4, y4] = polar(cx, cy, rI, from);
+  const large = to - from > 180 ? 1 : 0;
+  return `M ${x1} ${y1} A ${rO} ${rO} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${rI} ${rI} 0 ${large} 0 ${x4} ${y4} Z`;
+}
+
+function renderDonut(totalSpent) {
+  const panel = el("section", "panel donut-panel");
+  panel.append(el("h3", null, "Where November went"));
+  const wrap = el("div", "donut-wrap");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 220 220");
+  svg.setAttribute("class", "donut");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Donut chart of spending by category");
+  const slices = donutSlices(CATEGORIES.map((c) => ({ id: c.id, value: c.spent })));
+  slices.forEach((s, i) => {
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", arcPath(110, 110, 104, 62, s.from + 0.6, s.to - 0.6));
+    p.setAttribute("fill", DONUT_COLORS[i % DONUT_COLORS.length]);
+    svg.append(p);
+  });
+  const center = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  center.setAttribute("x", "110"); center.setAttribute("y", "104");
+  center.setAttribute("text-anchor", "middle"); center.setAttribute("class", "donut-total");
+  center.textContent = money(totalSpent);
+  const centerSub = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  centerSub.setAttribute("x", "110"); centerSub.setAttribute("y", "126");
+  centerSub.setAttribute("text-anchor", "middle"); centerSub.setAttribute("class", "donut-sub");
+  centerSub.textContent = "spent so far";
+  svg.append(center, centerSub);
+  wrap.append(svg);
+  const legend = el("div", "donut-legend");
+  CATEGORIES.forEach((c, i) => {
+    const row = el("div", "legend-row");
+    const dot = el("span", "legend-dot");
+    dot.style.background = DONUT_COLORS[i % DONUT_COLORS.length];
+    const share = totalSpent > 0 ? Math.round((c.spent / totalSpent) * 1000) / 10 : 0;
+    row.append(dot, el("span", "legend-name", c.label), el("span", "legend-val", money(c.spent) + " · " + share + "%"));
+    legend.append(row);
+  });
+  wrap.append(legend);
+  panel.append(wrap);
+  return panel;
+}
 
 export function renderDashboard(root) {
   const t = monthTotals(CATEGORIES, HOUSEHOLD.takeHome);
@@ -45,6 +101,8 @@ export function renderDashboard(root) {
     stat("Savings rate", t.savingsRate + "%", money(800) + " moved to goals"),
   );
   root.append(stats);
+
+  root.append(renderDonut(t.spent));
 
   const ledger = el("section", "panel");
   ledger.append(el("h3", null, "The ledger"));
@@ -328,4 +386,106 @@ export function renderReference(root) {
   for (const s of SOURCES) ul.append(el("li", null, s));
   src.append(ul);
   root.append(src);
+}
+
+const CAT_LABEL = Object.fromEntries([...CATEGORIES.map((c) => [c.id, c.label]), ["income", "Income"]]);
+
+export function renderTransactions(root, state, save) {
+  const head = el("section", "page-head");
+  head.append(el("h2", null, "Transactions — November 2026"));
+  head.append(el("p", "lede",
+    "Every entry behind the ledger. The seeded entries reconcile to the cent with The month page — " +
+    "spending adds up to each category's spent figure, pay adds up to take-home. Add your own entry and the totals move."));
+  root.append(head);
+
+  const panel = el("section", "panel");
+  const summary = el("div", "bill-summary");
+  panel.append(summary);
+
+  const controls = el("div", "tx-controls");
+  const search = document.createElement("input");
+  search.type = "search";
+  search.placeholder = "Search transactions";
+  search.setAttribute("aria-label", "Search transactions");
+  controls.append(search);
+  const pills = el("div", "tx-pills");
+  controls.append(pills);
+  panel.append(controls);
+
+  const form = el("form", "tx-form");
+  const fDay = document.createElement("input");
+  fDay.type = "number"; fDay.min = "1"; fDay.max = "30"; fDay.value = String(HOUSEHOLD.dayOfMonth);
+  fDay.setAttribute("aria-label", "Day of month");
+  const fWhat = document.createElement("input");
+  fWhat.type = "text"; fWhat.placeholder = "Description"; fWhat.required = true;
+  fWhat.setAttribute("aria-label", "Description");
+  const fCat = document.createElement("select");
+  fCat.setAttribute("aria-label", "Category");
+  for (const [id, label] of Object.entries(CAT_LABEL)) {
+    const o = document.createElement("option");
+    o.value = id; o.textContent = label;
+    fCat.append(o);
+  }
+  const fAmt = document.createElement("input");
+  fAmt.type = "number"; fAmt.min = "1"; fAmt.step = "1"; fAmt.placeholder = "Amount $"; fAmt.required = true;
+  fAmt.setAttribute("aria-label", "Amount in dollars");
+  const fBtn = el("button", "btn", "Add entry");
+  fBtn.type = "submit";
+  form.append(fDay, fWhat, fCat, fAmt, fBtn);
+  panel.append(form);
+
+  const table = el("div", "tx-table");
+  panel.append(table);
+  root.append(panel);
+
+  let activeCat = "all";
+  function all() { return [...TRANSACTIONS, ...state.added]; }
+
+  function drawPills() {
+    pills.replaceChildren();
+    for (const [id, label] of [["all", "All"], ...Object.entries(CAT_LABEL)]) {
+      const b = el("button", "pill" + (activeCat === id ? " pill-on" : ""), label);
+      b.type = "button";
+      b.addEventListener("click", () => { activeCat = id; drawPills(); drawTable(); });
+      pills.append(b);
+    }
+  }
+
+  function drawTable() {
+    const s = txSums(all());
+    summary.replaceChildren();
+    summary.append(
+      el("span", null, "In " + money(s.income)),
+      el("span", null, "Out " + money(s.spent)),
+      el("span", null, "Net " + (s.net >= 0 ? "+" : "") + money(s.net)),
+      el("span", null, all().length + " entries"),
+    );
+    const q = search.value.trim().toLowerCase();
+    const rows = all()
+      .filter((t) => (activeCat === "all" || t.cat === activeCat) && (!q || t.what.toLowerCase().includes(q)))
+      .sort((a, b) => b.day - a.day);
+    table.replaceChildren();
+    if (!rows.length) table.append(el("p", "ledger-note", "No entries match — try another category or search."));
+    for (const t of rows) {
+      const row = el("div", "tx-row");
+      row.append(el("span", "bill-due", "Nov " + t.day));
+      row.append(el("span", "tx-what", t.what));
+      row.append(el("span", "tx-cat", CAT_LABEL[t.cat] || t.cat));
+      row.append(el("span", "bill-amount" + (t.cat === "income" ? " in-text" : ""), (t.cat === "income" ? "+" : "−") + money(t.amount)));
+      table.append(row);
+    }
+  }
+
+  search.addEventListener("input", drawTable);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const amount = Number(fAmt.value);
+    if (!fWhat.value.trim() || !(amount > 0)) return;
+    state.added.push({ day: Math.min(30, Math.max(1, Number(fDay.value) || 1)), what: fWhat.value.trim(), cat: fCat.value, amount });
+    save();
+    fWhat.value = ""; fAmt.value = "";
+    drawTable();
+  });
+  drawPills();
+  drawTable();
 }

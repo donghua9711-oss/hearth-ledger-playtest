@@ -1,4 +1,4 @@
-// Hearth & Ledger — data.js
+// Ledger & Larder — data.js
 // Every figure on this site is either (a) the worked-example household's own
 // budget, clearly labelled as an example, or (b) a published benchmark from
 // the U.S. Bureau of Labor Statistics or the USDA, named in SOURCES below.
@@ -48,6 +48,56 @@ export const BILLS = [
   { id: "phone", label: "Phone plan", amount: 96, due: 25, paid: false },
   { id: "carpay", label: "Car payment", amount: 389, due: 27, paid: false },
   { id: "streaming", label: "Streaming bundle", amount: 34, due: 28, paid: false },
+];
+
+// November 2026 transactions for the worked example. The amounts are built
+// to reconcile exactly: spending rows sum to each category's "spent" figure
+// in CATEGORIES, and the two income rows sum to the take-home pay. A test in
+// test/logic.test.mjs proves the reconciliation, so the ledger can never
+// drift away from its own transactions.
+// cat: a CATEGORIES id, or "income". amount: positive dollars.
+export const TRANSACTIONS = [
+  { day: 1, what: "Pay — Alvarez (school district)", cat: "income", amount: 3900 },
+  { day: 1, what: "Rent — November", cat: "housing", amount: 1850 },
+  { day: 1, what: "Transfer — emergency fund", cat: "savings", amount: 400 },
+  { day: 1, what: "Transfer — summer road trip", cat: "savings", amount: 150 },
+  { day: 1, what: "Transfer — next car fund", cat: "savings", amount: 250 },
+  { day: 2, what: "Music subscription", cat: "fun", amount: 15 },
+  { day: 3, what: "Groceries — Market Basket", cat: "groceries", amount: 268 },
+  { day: 3, what: "School lunches (2 kids, month)", cat: "kids", amount: 88 },
+  { day: 4, what: "Fuel — Shell", cat: "transport", amount: 58 },
+  { day: 5, what: "Pharmacy — prescriptions", cat: "health", amount: 46 },
+  { day: 6, what: "Pizza night — Domino's", cat: "dining", amount: 64 },
+  { day: 7, what: "Haircuts (3)", cat: "care", amount: 48 },
+  { day: 8, what: "Cinema — family matinee", cat: "fun", amount: 42 },
+  { day: 8, what: "Fuel — Costco", cat: "transport", amount: 60 },
+  { day: 9, what: "Electric bill", cat: "utilities", amount: 148 },
+  { day: 9, what: "School supplies", cat: "kids", amount: 64 },
+  { day: 10, what: "Groceries — Aldi", cat: "groceries", amount: 292 },
+  { day: 11, what: "Vitamins & first aid", cat: "health", amount: 44 },
+  { day: 12, what: "Fuel — Shell", cat: "transport", amount: 62 },
+  { day: 12, what: "Plumber — callout fee", cat: "buffer", amount: 96 },
+  { day: 13, what: "Sushi — date night", cat: "dining", amount: 88 },
+  { day: 14, what: "Pay — Alvarez (bakery)", cat: "income", amount: 2650 },
+  { day: 14, what: "Water & sewer bill", cat: "utilities", amount: 62 },
+  { day: 14, what: "Game — family co-op", cat: "fun", amount: 59 },
+  { day: 15, what: "Soccer club fees", cat: "kids", amount: 60 },
+  { day: 15, what: "Rideshare — airport run", cat: "transport", amount: 38 },
+  { day: 16, what: "Car service — brakes check", cat: "transport", amount: 280 },
+  { day: 17, what: "Groceries — Market Basket", cat: "groceries", amount: 255 },
+  { day: 17, what: "Clothing — kids' shoes", cat: "care", amount: 84 },
+  { day: 18, what: "Internet bill", cat: "utilities", amount: 75 },
+  { day: 18, what: "Dentist — copay", cat: "health", amount: 120 },
+  { day: 19, what: "Burgers — Five Guys", cat: "dining", amount: 57 },
+  { day: 20, what: "Fuel — BP", cat: "transport", amount: 55 },
+  { day: 20, what: "Rideshare — late shift", cat: "transport", amount: 44 },
+  { day: 21, what: "Car insurance", cat: "transport", amount: 164 },
+  { day: 21, what: "Groceries — farmers market", cat: "groceries", amount: 148 },
+  { day: 21, what: "Book fair", cat: "kids", amount: 32 },
+  { day: 22, what: "Thai takeaway", cat: "dining", amount: 76 },
+  { day: 23, what: "Bowling night", cat: "fun", amount: 55 },
+  { day: 24, what: "Groceries — Aldi top-up", cat: "groceries", amount: 127 },
+  { day: 24, what: "Tolls & parking", cat: "transport", amount: 51 },
 ];
 
 export const GOALS = [

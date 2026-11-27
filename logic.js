@@ -1,4 +1,4 @@
-// Hearth & Ledger — logic.js
+// Ledger & Larder — logic.js
 // Pure budget maths. No DOM here; views.js renders what these functions say.
 
 export function money(n) {
@@ -70,4 +70,33 @@ export function splitCheck(rows) {
 export function groceryBenchmark(usdaPlans, sizeLabel, planKey) {
   const row = usdaPlans.find((r) => r.size === sizeLabel);
   return row ? row[planKey] : 0;
+}
+
+// Transaction reconciliation: income total, spending total, and the
+// per-category spending totals a transaction list adds up to.
+export function txSums(transactions) {
+  const perCat = {};
+  let income = 0;
+  let spent = 0;
+  for (const t of transactions) {
+    if (t.cat === "income") income += t.amount;
+    else {
+      spent += t.amount;
+      perCat[t.cat] = (perCat[t.cat] || 0) + t.amount;
+    }
+  }
+  return { income, spent, net: income - spent, perCat };
+}
+
+// Donut geometry: rows of {id, value} -> slices with angles in degrees,
+// starting at the top (-90) and running clockwise by share of the total.
+export function donutSlices(rows) {
+  const total = rows.reduce((t, r) => t + r.value, 0);
+  let acc = -90;
+  return rows.map((r) => {
+    const sweep = total > 0 ? (r.value / total) * 360 : 0;
+    const slice = { id: r.id, value: r.value, from: acc, to: acc + sweep, share: total > 0 ? r.value / total : 0 };
+    acc += sweep;
+    return slice;
+  });
 }

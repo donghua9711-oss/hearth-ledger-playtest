@@ -1,12 +1,13 @@
-// Hearth & Ledger — main.js
-// Hash router + the only state the site keeps (bill ticks and planner edits,
-// both in localStorage on the visitor's own device).
+// Ledger & Larder — main.js
+// Hash router + the only state the site keeps (bill ticks, planner edits and
+// added transactions, all in localStorage on the visitor's own device).
 
 import { CATEGORIES, BILLS, HOUSEHOLD } from "./data.js";
-import { renderDashboard, renderPlanner, renderBills, renderGoals, renderReference } from "./views.js";
+import { renderDashboard, renderPlanner, renderBills, renderGoals, renderReference, renderTransactions } from "./views.js";
 
-const BILLS_KEY = "hearthledger.bills";
-const PLAN_KEY = "hearthledger.plan";
+const BILLS_KEY = "larder.bills";
+const PLAN_KEY = "larder.plan";
+const TX_KEY = "larder.tx";
 
 function loadBills() {
   try {
@@ -30,16 +31,27 @@ function loadPlan() {
   return fresh;
 }
 
+function loadAdded() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TX_KEY) || "[]");
+    if (Array.isArray(raw)) return raw.filter((t) => t && t.what && t.cat && t.amount > 0);
+  } catch { /* start empty */ }
+  return [];
+}
+
 const state = {
   paidBills: loadBills(),
   plan: loadPlan(),
+  added: loadAdded(),
 };
 
 const saveBills = () => localStorage.setItem(BILLS_KEY, JSON.stringify([...state.paidBills]));
 const savePlan = () => localStorage.setItem(PLAN_KEY, JSON.stringify(state.plan));
+const saveTx = () => localStorage.setItem(TX_KEY, JSON.stringify(state.added));
 
 const ROUTES = {
   "/": (root) => renderDashboard(root),
+  "/transactions": (root) => renderTransactions(root, { added: state.added }, saveTx),
   "/planner": (root) => renderPlanner(root, state.plan, savePlan),
   "/bills": (root) => renderBills(root, { paidBills: state.paidBills }, saveBills),
   "/goals": (root) => renderGoals(root),
